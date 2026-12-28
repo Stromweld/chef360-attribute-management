@@ -24,7 +24,6 @@ Guide for coding agents and maintainers working in this repository. It covers th
 | `documentation/` | `mapping.md` (resource reference) and `migration.md` (1.x to 2.0.0). |
 | `.github/workflows/` | `ci.yml` (entry point), `lint.yml`, `unit.yml`, `integration.yml`. |
 | `chefignore` | Files excluded when the cookbook is uploaded to a Chef server. |
-| `compliance/` | InSpec compliance-phase directory. |
 
 ## Architecture rules
 

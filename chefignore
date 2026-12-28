@@ -103,7 +103,6 @@ Policyfile.lock.json
 
 # Agent / project tooling #
 ###########################
-.hermes/*
 AGENTS.md
 
 # Documentation #
