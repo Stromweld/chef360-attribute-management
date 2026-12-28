@@ -1,157 +1,187 @@
-require 'yaml'
-require 'net/http'
-require 'json'
-require 'uri'
-require 'openssl'
+# frozen_string_literal: true
+
+# Pushes Chef Infra node / Ohai attributes into a Chef 360 Node Management
+# namespace. Authenticates with the api-key / api-secret headers.
 
 provides :mapping
 unified_mode true
 
-property :nm_namespace, String, name_property: true
-property :chef_attrs, Array, default: []
-property :api_url, String, default: lazy { node['api_url'] }
-property :access_key, String, default: lazy { node['access_key'] }, sensitive: true
-property :secret_key, String, default: lazy { node['secret_key'] }, sensitive: true
+property :nm_namespace, String, name_property: true,
+                                callbacks: {
+                                  'is a protected namespace (agent, aws, enroll, gohai, azure) and cannot be used' =>
+             ->(v) { !%w(agent aws enroll gohai azure).include?(v.to_s.downcase) },
+                                }
+
+property :chef_attrs, Array, default: [],
+                             callbacks: {
+                               'each entry must be a Hash with a String chef_attr_name and an optional String nm_attr_name' =>
+             lambda { |attrs|
+               attrs.all? do |a|
+                 next false unless a.is_a?(Hash)
+                 h = a.transform_keys(&:to_s)
+                 h['chef_attr_name'].is_a?(String) && !h['chef_attr_name'].strip.empty? &&
+                   (h['nm_attr_name'].nil? || (h['nm_attr_name'].is_a?(String) && !h['nm_attr_name'].strip.empty?))
+               end
+             },
+                             }
+
+property :api_url, String, required: true
+property :access_key, String, required: true, sensitive: true
+property :secret_key, String, required: true, sensitive: true
 property :http_method, Symbol, default: :patch, equal_to: [:patch, :put]
-# property :cli_command, String, required: true
+property :ssl_verify, [true, false], default: true
+property :node_id, String, regex: /\A[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\z/
+property :node_guid_path, String,
+         default: lazy {
+           if platform_family?('windows')
+             'C:/hab/svc/node-management-agent/data/node_guid'
+           else
+             '/hab/svc/node-management-agent/data/node_guid'
+           end
+         }
 
 action_class do
-  include Ohaiserver::ApiTokenHelperHelpers
-end
+  # --- node id -----------------------------------------------------------
+  def resolved_node_id
+    return new_resource.node_id if new_resource.node_id
 
-action :map do
-  protected_namespaces = %w(agent aws enroll gohai azure)
+    path = new_resource.node_guid_path
+    raise "Node GUID file not found at #{path}" unless ::File.exist?(path)
 
-  # Check if the provided namespace is in the list of protected namespaces
-  if protected_namespaces.include?(new_resource.nm_namespace)
-    raise "The namespace '#{new_resource.nm_namespace}' is protected and cannot be used."
-  end
-  # Initialize an Ohai system object to collect data
-  ohai = ::Ohai::System.new
-  ohai.all_plugins
-  ohai_output = ohai.data
-
-  # initialises an empty hash set
-  # if new_resource.http_method == :PUT  &&
-  captured_attrs = {}
-  
-  # Define the path to the NODE GUID file to extract NODE ID
-
-  node_guid_path = if platform_family?('windows')
-                     'C:/hab/svc/node-management-agent/data/node_guid'
-                   else
-                     '/hab/svc/node-management-agent/data/node_guid'
-                   end
-
-  # Check if the file exists
-  if ::File.exist?(node_guid_path)
-    node_id = ::File.read(node_guid_path).strip
-    if node_id.empty?
-      raise "Node ID is empty in the file at #{node_guid_path}"
+    id = ::File.read(path).strip
+    raise "Node ID is empty in the file at #{path}" if id.empty?
+    unless id.match?(/\A[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\z/)
+      raise "Invalid Node ID format in #{path}. Expected UUID format, got: #{id}"
     end
-    
-    # Validate UUID format (basic validation)
-    unless node_id.match?(/\A[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\z/)
-      raise "Invalid Node ID format in #{node_guid_path}. Expected UUID format, got: #{node_id}"
+
+    id
+  end
+
+  # --- desired state -----------------------------------------------------
+  def desired_attributes
+    attrs = build_desired_attributes
+    names = attrs.map { |a| a['name'] }
+    dupes = names.select { |n| names.count(n) > 1 }.uniq
+    unless dupes.empty?
+      raise "Duplicate Chef 360 attribute name(s) #{dupes.join(', ')} in namespace '#{new_resource.nm_namespace}'; " \
+            'set a unique nm_attr_name on each chef_attrs entry'
     end
-  else
-    raise "Node GUID file not found at #{node_guid_path}"
+    attrs
   end
 
-  # Log the extracted node_id to Chef logs
-  log "Extracted node_id: #{node_id}" do
-    level :info
+  def build_desired_attributes
+    new_resource.chef_attrs.map do |entry|
+      entry = entry.transform_keys(&:to_s)
+      chef_name = entry['chef_attr_name']
+      path = attribute_path(chef_name)
+      value = read_node_value(chef_name, path)
+      key = entry['nm_attr_name'] ? entry['nm_attr_name'].downcase : path.last
+      { 'name' => key, 'value' => stringify(value) }
+    end
   end
 
-  # Use the node_id as needed in your Chef custom resource
+  def attribute_path(chef_name)
+    if chef_name.start_with?("node['")
+      path = chef_name.scan(/\['([^']+)'\]/).flatten
+      raise "Invalid chef_attr_name format: #{chef_name}. Expected format: node['attribute_name']" if path.empty?
 
-  node.default['courier']['node_id'] = node_id
-  access_token, = get_new_access_token(new_resource.api_url, new_resource.access_key, new_resource.secret_key)
-
-  new_resource.chef_attrs.each do |attr|
-    attr[:nm_attr_name] = attr[:nm_attr_name].downcase if attr[:nm_attr_name]
-  end
-  # Iterate through each attribute mapping specified in the chef_attrs property
-  new_resource.chef_attrs.each do |attr|
-    if attr[:chef_attr_name].start_with?("node['")
-      # Safely extract attribute path from node['...'] format
-      attr_path = attr[:chef_attr_name].match(/node\['([^']+)'\]/)[1]
-      if attr_path.nil?
-        raise "Invalid chef_attr_name format: #{attr[:chef_attr_name]}. Expected format: node['attribute_name']"
-      end
-      
-      # Fetch the attribute value from node attributes safely
-      value = node[attr_path]
-      # Check if the attribute value is nil
-      if value.nil?
-        raise "Invalid attribute value for chef_attr_name '#{attr[:chef_attr_name]}'. Value is nil."
-      end
+      path
     else
-      # Fetch the attribute value from Ohai output
-      value = ohai_output.dig(*attr[:chef_attr_name].split('/'))
-      
-      # Check if the Ohai attribute value is nil
-      if value.nil?
-        raise "Ohai attribute '#{attr[:chef_attr_name]}' not found or is nil. Available Ohai attributes: #{ohai_output.keys.join(', ')}"
-      end
+      chef_name.split('/')
     end
-    # Use the custom name (if provided) or the last part of the chef_attr_name as the key
-    key = attr[:nm_attr_name] || attr[:chef_attr_name].split('/').last
-
-    # Store the captured attribute in the captured_attrs hash
-    captured_attrs[attr[:chef_attr_name]] = { key => value }
   end
 
-  # Create an array to store the JSON formatted output
-  json_output = new_resource.chef_attrs.map do |attr|
-    key = attr[:nm_attr_name] || attr[:chef_attr_name].split('/').last
-    value = captured_attrs[attr[:chef_attr_name]][key]
-
-    # Check if the value is nil and raise an error
+  def read_node_value(chef_name, path)
+    value = node.read(*path)
     if value.nil?
-      raise "Invalid attribute value for chef_attr_name '#{attr[:chef_attr_name]}'. Value is nil."
+      kind = chef_name.start_with?("node['") ? 'Node attribute' : 'Ohai attribute'
+      raise "#{kind} '#{chef_name}' not found or is nil"
     end
+    value
+  end
 
+  def stringify(value)
+    value.is_a?(String) ? value : value.to_json
+  end
+
+  # --- HTTP --------------------------------------------------------------
+  def http_client
+    Chef::HTTP::Simple.new(
+      "#{new_resource.api_url.chomp('/')}/node/management/v1",
+      ssl_verify_mode: new_resource.ssl_verify ? :verify_peer : :verify_none
+    )
+  end
+
+  def api_headers
     {
-      'name' => key,
-      'value' => value,
+      'api-key' => new_resource.access_key,
+      'api-secret' => new_resource.secret_key,
+      'Accept' => 'application/json',
+      'Content-Type' => 'application/json',
     }
   end
 
-  # Store the formatted JSON output in node.run_state for later use
-  node.run_state['mapping_json'] ||= {}
-  node.run_state['mapping_json'][new_resource.nm_namespace] = json_output
+  def api_request(method, path, body = false)
+    http_client.request(method, path, api_headers, body)
+  rescue StandardError => e
+    response = e.respond_to?(:response) ? e.response : nil
+    raise e unless response
 
-  # Log the captured attributes to verify the output
-  log 'print_ohai_attrs' do
-    message JSON.pretty_generate(json_output)
-    level :info
+    raise "Chef 360 API #{method} #{path} failed: HTTP #{response.code} #{response.body}"
   end
 
-  api_endpoint = "#{new_resource.api_url}/node/management/v1/nodes/#{node_id}/attributes/#{new_resource.nm_namespace}"
+  def namespace_path(id)
+    "nodes/#{id}/attributes/#{ERB::Util.url_encode(new_resource.nm_namespace)}"
+  end
 
-  # Make the PATCH request to the API endpoint with the JSON data
-  ruby_block 'push_json_to_server' do
-    block do
-      uri = URI(api_endpoint)
-      http = Net::HTTP.new(uri.hostname, uri.port)
-      
-      # Configure SSL for HTTPS requests - default to VERIFY_NONE for enterprise environments
-      if uri.scheme == 'https'
-        http.use_ssl = true
-        http.verify_mode = OpenSSL::SSL::VERIFY_NONE
-      end
-      
-      request_class = Net::HTTP.const_get(new_resource.http_method.capitalize)
-      request = request_class.new(uri, 'Content-Type' => 'application/json')
-      request['Authorization'] = "Bearer #{access_token}"
-      request.body = json_output.to_json
-      
-      response = http.request(request)
-      unless response.is_a?(Net::HTTPSuccess)
-        raise "Failed to push JSON to server: #{response.code} #{response.message} - #{response.body}"
-      end
+  def current_attributes(id)
+    data = JSON.parse(api_request(:GET, "nodes/#{id}").to_s)
+    # API envelope: {"kind":"object","code":200,"item":{"attributes":[{name,namespace,value}]}}
+    attrs = data.dig('item', 'attributes') || []
+    attrs.select { |a| a['namespace'] == new_resource.nm_namespace }
+  end
+
+  def up_to_date?(current, desired)
+    have = current.to_h { |a| [a['name'], a['value']] }
+    want = desired.to_h { |a| [a['name'], a['value']] }
+    if new_resource.http_method == :put
+      have == want
+    else
+      want.all? { |k, v| have[k] == v }
     end
-    action :run
+  end
+end
+
+action :map do
+  new_resource.nm_namespace # validate namespace before any API call
+  raise 'chef_attrs must contain at least one entry' if new_resource.chef_attrs.empty?
+
+  id = resolved_node_id
+  desired = desired_attributes
+  current = current_attributes(id)
+
+  if up_to_date?(current, desired)
+    log "Chef 360 namespace '#{new_resource.nm_namespace}' already up to date" do
+      level :debug
+    end
+  else
+    converge_by("#{new_resource.http_method.to_s.upcase} #{desired.size} attribute(s) to Chef 360 namespace '#{new_resource.nm_namespace}'") do
+      api_request(new_resource.http_method.to_s.upcase.to_sym, namespace_path(id), desired.to_json)
+    end
+  end
+end
+
+action :remove do
+  new_resource.nm_namespace # validate namespace before any API call
+  id = resolved_node_id
+
+  if current_attributes(id).empty?
+    log "Chef 360 namespace '#{new_resource.nm_namespace}' has no attributes; nothing to remove" do
+      level :debug
+    end
+  else
+    converge_by("DELETE Chef 360 namespace '#{new_resource.nm_namespace}'") do
+      api_request(:DELETE, namespace_path(id))
+    end
   end
 end
