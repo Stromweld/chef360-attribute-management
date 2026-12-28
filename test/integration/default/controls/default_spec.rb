@@ -9,6 +9,9 @@ mock_json = lambda do |name, default|
   content.empty? ? default : JSON.parse(content)
 end
 
+# Throwaway credentials generated per node by the chef360_test::mock_server recipe.
+credentials = mock_json.call('credentials.json', {})
+
 requests = mock_json.call('requests.json', [])
 state = mock_json.call('state.json', {})
 writes = requests.select { |r| r['method'] == 'PATCH' }
@@ -41,8 +44,8 @@ control 'chef360-patch-01' do
       end
 
       it 'carries api-key and api-secret headers' do
-        expect(req['headers']['api-key']).to eq 'test-access-key'
-        expect(req['headers']['api-secret']).to eq 'test-secret-key'
+        expect(req['headers']['api-key']).to eq credentials['access_key']
+        expect(req['headers']['api-secret']).to eq credentials['secret_key']
       end
 
       it 'sends every attribute with a string value' do

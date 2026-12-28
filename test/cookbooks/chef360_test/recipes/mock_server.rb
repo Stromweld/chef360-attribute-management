@@ -6,6 +6,7 @@
 
 require 'socket'
 require 'json'
+require 'securerandom'
 
 cfg = node['chef360_test']
 dir = cfg['dir']
@@ -39,7 +40,22 @@ file "#{dir}/seed.json" do
   )
 end
 
-service_args = [server, dir, port, cfg['node_id'], cfg['access_key'], cfg['secret_key']]
+# Throwaway credentials, generated once per node. The mock API reads them from
+# this file at start, so they never appear in process arguments or unit files.
+creds_json = JSON.generate(
+  'access_key' => SecureRandom.hex(16),
+  'secret_key' => SecureRandom.hex(32)
+)
+
+file "#{dir}/credentials.json" do
+  content creds_json
+  mode '0600' unless platform?('windows')
+  owner 'root' unless platform?('windows', 'mac_os_x')
+  sensitive true
+  action :create_if_missing
+end
+
+service_args = [server, dir, port, cfg['node_id']]
 
 if platform?('windows')
   # Detached background process; skipped once the port answers.

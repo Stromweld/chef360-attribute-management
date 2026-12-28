@@ -3,9 +3,10 @@
 # Minimal mock of the Chef 360 Node Management API. Standard library only so it
 # runs with the Ruby embedded in Chef Infra Client on Linux and Windows.
 #
-#   ruby mock_server.rb <data_dir> <port> <node_id> <api_key> <api_secret>
+#   ruby mock_server.rb <data_dir> <port> <node_id>
 #
 # Files in <data_dir>:
+#   credentials.json  { "access_key": ..., "secret_key": ... } (read at start)
 #   seed.json      optional initial state: { "<namespace>": [{name:, value:}] }
 #   state.json     current state: { "<namespace>": { "<name>": "<value>" } }
 #   requests.json  every request received, oldest first (read by InSpec)
@@ -14,7 +15,10 @@ require 'socket'
 require 'json'
 require 'uri'
 
-DATA_DIR, PORT, NODE_ID, API_KEY, API_SECRET = ARGV
+DATA_DIR, PORT, NODE_ID = ARGV
+CREDENTIALS = JSON.parse(File.read(File.join(DATA_DIR, 'credentials.json')))
+API_KEY = CREDENTIALS['access_key']
+API_SECRET = CREDENTIALS['secret_key']
 BASE = "/node/management/v1/nodes/#{NODE_ID}".freeze
 STATE_FILE = File.join(DATA_DIR, 'state.json')
 REQUESTS_FILE = File.join(DATA_DIR, 'requests.json')

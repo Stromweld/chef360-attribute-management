@@ -91,6 +91,26 @@ Requests go to `<api_url>/node/management/v1`. Every request sends:
 
 Failed requests raise `Chef 360 API <METHOD> <path> failed: HTTP <code> <body>`. The access and secret keys are never written to the log.
 
+### Getting an API access key and secret key
+
+Create a token pair with `chef-platform-auth-cli` ([Chef 360 docs: Create and use tokens](https://docs.chef.io/360/1.7/use/developers/account_settings/use_api_tokens/)):
+
+1. In the Chef 360 Platform API/UI settings, enable **Enable authentication by API token**.
+2. Create a dedicated token (do not reuse your personal registration keys):
+
+   ```shell
+   chef-platform-auth-cli user-account self create-token \
+     --body '{"expiration": "<EXPIRATION_DATE>", "name": "<TOKEN_NAME>"}' \
+     --profile <PROFILE_NAME>
+   ```
+
+   `<EXPIRATION_DATE>` is ISO 8601 (for example `2029-12-31T11:42:23-05:00`) and `<TOKEN_NAME>` must be unique in the organizational unit. The token has the access rights of the profile you use, so use a profile with the least privilege that can modify node attributes.
+3. The response contains `accessKey` and `secretKey`. The secret is shown once: store both immediately in encrypted storage (see below). They map to the resource's `access_key` and `secret_key` properties.
+
+Tokens expire; rotate them before the expiration date. The cookbook's tests ran with a tenant-admin token; the minimum role for updating node attributes is not verified here.
+
+Never put the keys in attribute files, policy files or source control.
+
 ## TLS
 
 `ssl_verify` defaults to `true`, which verifies the server certificate against the system trust store.
@@ -98,6 +118,12 @@ Failed requests raise `Chef 360 API <METHOD> <path> failed: HTTP <code> <body>`.
 Set `ssl_verify false` only when the endpoint uses a self-signed or private certificate that you cannot add to the trust store. It turns off certificate verification for that resource. Prefer installing your CA.
 
 ## Examples
+
+The examples read the keys from a Chef Vault item (`chef_vault_item` is built into Chef Infra Client 17+; use an encrypted data bag or a secrets manager the same way). Create the item with `knife vault create chef360 api_credentials '{"access_key":"...","secret_key":"..."}' ...`. Each example assumes:
+
+```ruby
+creds = chef_vault_item('chef360', 'api_credentials')
+```
 
 ### Map Ohai and node attributes with PATCH
 
@@ -111,8 +137,8 @@ mapping 'inventory' do
     { chef_attr_name: 'memory/swap/total', nm_attr_name: 'swap_total' },
   ]
   api_url 'https://chef360.example.com'
-  access_key '<access_key>'
-  secret_key '<secret_key>'
+  access_key creds['access_key']
+  secret_key creds['secret_key']
   action :map
 end
 ```
@@ -127,8 +153,8 @@ mapping 'inventory' do
     { chef_attr_name: "node['chef360']['service_port']", nm_attr_name: 'service_port' },
   ]
   api_url 'https://chef360.example.com'
-  access_key '<access_key>'
-  secret_key '<secret_key>'
+  access_key creds['access_key']
+  secret_key creds['secret_key']
   http_method :put
   action :map
 end
@@ -140,8 +166,8 @@ end
 mapping 'inventory' do
   nm_namespace 'inventory'
   api_url 'https://chef360.example.com'
-  access_key '<access_key>'
-  secret_key '<secret_key>'
+  access_key creds['access_key']
+  secret_key creds['secret_key']
   action :remove
 end
 ```
@@ -153,8 +179,8 @@ mapping 'inventory' do
   nm_namespace 'inventory'
   chef_attrs [{ chef_attr_name: 'platform', nm_attr_name: 'platform_name' }]
   api_url 'https://chef360.internal.example.com:8443'
-  access_key '<access_key>'
-  secret_key '<secret_key>'
+  access_key creds['access_key']
+  secret_key creds['secret_key']
   ssl_verify false
   action :map
 end
@@ -187,8 +213,8 @@ mapping 'inventory' do
   node_id '00000000-0000-4000-8000-000000000000'
   chef_attrs [{ chef_attr_name: 'platform', nm_attr_name: 'platform_name' }]
   api_url 'https://chef360.example.com'
-  access_key '<access_key>'
-  secret_key '<secret_key>'
+  access_key creds['access_key']
+  secret_key creds['secret_key']
   action :map
 end
 ```

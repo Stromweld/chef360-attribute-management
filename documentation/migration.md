@@ -64,7 +64,7 @@ Prefer adding your CA to the node's trust store. Use `ssl_verify false` only whe
 
 1.x read these from node attributes when the resource did not set them. 2.0.0 does not.
 
-Before (1.x):
+Before (1.x, not recommended):
 
 ```ruby
 # attributes/default.rb
@@ -82,12 +82,14 @@ end
 After (2.0.0):
 
 ```ruby
+creds = chef_vault_item('chef360', 'api_credentials')
+
 mapping 'inventory' do
   nm_namespace 'inventory'
   chef_attrs chef_attrs_list
   api_url 'https://chef360.example.com'
-  access_key '<access_key>'
-  secret_key '<secret_key>'
+  access_key creds['access_key']
+  secret_key creds['secret_key']
   action :map
 end
 ```
@@ -121,6 +123,8 @@ value = ohai.data.dig('memory', 'swap', 'total')
 After (2.0.0):
 
 ```ruby
+creds = chef_vault_item('chef360', 'api_credentials')
+
 mapping 'inventory' do
   chef_attrs [{ chef_attr_name: 'memory/swap/total', nm_attr_name: 'swap_total' }]
   # ...

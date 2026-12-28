@@ -28,9 +28,11 @@ Lock and push the policy with your usual Policyfile workflow.
 
 ## Quickstart
 
-Put the Chef 360 credentials in encrypted storage (Chef Vault, an encrypted data bag, or a secrets manager). Do not put them in attributes files in source control. Then use the resource in a recipe or a wrapper cookbook:
+Put the Chef 360 credentials in encrypted storage (Chef Vault, an encrypted data bag, or a secrets manager). Do not put them in attributes files in source control. Create the access key and secret key as described in [Getting an API access key and secret key](documentation/mapping.md#getting-an-api-access-key-and-secret-key). Then use the resource in a recipe or a wrapper cookbook:
 
 ```ruby
+creds = chef_vault_item('chef360', 'api_credentials')
+
 attrs_to_map = [
   { chef_attr_name: 'platform', nm_attr_name: 'platform_name' },
   { chef_attr_name: 'hostname', nm_attr_name: 'host_name' },
@@ -41,8 +43,8 @@ mapping 'example-namespace' do
   nm_namespace 'example-namespace'
   chef_attrs attrs_to_map
   api_url 'https://chef360.example.com'
-  access_key '<access_key>'
-  secret_key '<secret_key>'
+  access_key creds['access_key']
+  secret_key creds['secret_key']
   action :map
 end
 ```
