@@ -1,13 +1,13 @@
 # frozen_string_literal: true
 
-# Example usage of the `mapping` resource from chef360-attribute-management.
+# Example usage of the `chef360_nm_attribute_mapping` resource from chef360-attribute-management.
 #
 # The Chef 360 API access key and secret key are read from an encrypted Chef
 # Vault item at converge time. Never store them in attributes, a policyfile or
 # source control. Create the item once, for example:
 #   knife vault create chef360 api_credentials \
 #     '{"api_url":"<TENANT_URL>","access_key":"<ACCESS_KEY>","secret_key":"<SECRET_KEY>"}' -S 'name:*' -A <admin>
-# See documentation/mapping.md ("Getting an API access key and secret key").
+# See documentation/chef360_nm_attribute_mapping.md ("Getting an API access key and secret key").
 creds = chef_vault_item('chef360', 'api_credentials')
 
 attrs_to_map = [
@@ -18,7 +18,7 @@ attrs_to_map = [
   { chef_attr_name: 'memory/swap/total', nm_attr_name: 'memoryfree' },
 ]
 
-mapping 'progress' do
+chef360_nm_attribute_mapping 'progress' do
   nm_namespace 'Progress_chef'
   chef_attrs attrs_to_map
   # The URL of your Chef 360 tenant, e.g. https://chef360.example.com

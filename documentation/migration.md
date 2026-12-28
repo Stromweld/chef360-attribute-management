@@ -1,11 +1,12 @@
 # Migrating from 1.x to 2.0.0
 
-Version 2.0.0 rewrites the `mapping` resource. The resource name, `nm_namespace`, `chef_attrs`, `nm_attr_name` and `http_method` keep their names. Most of the breaks below are in what the resource sends and how it authenticates. Read all of them before you upgrade.
+Version 2.0.0 rewrites the 1.x `mapping` resource and renames it to `chef360_nm_attribute_mapping`. `nm_namespace`, `chef_attrs`, `nm_attr_name` and `http_method` keep their names. Most of the other breaks are in what the resource sends and how it authenticates. Read all of them before you upgrade.
 
 ## Summary
 
 | Area | 1.x | 2.0.0 |
 | --- | --- | --- |
+| Resource name | `mapping` | `chef360_nm_attribute_mapping` (no alias for `mapping`) |
 | Authentication | OAuth-style token exchange (`/platform/user-accounts/v1/user/api-token/login`, then `/jwt`), `Authorization: Bearer` | `api-key` and `api-secret` headers on every request |
 | TLS | `VERIFY_NONE` by default | `ssl_verify true` (verifies) by default |
 | `api_url`, `access_key`, `secret_key` | Default to `node['api_url']`, `node['access_key']`, `node['secret_key']` | Required. No defaults from node attributes |
@@ -52,7 +53,7 @@ Before (1.x): no setting; certificates were not checked.
 After (2.0.0): verification is on. For a self-signed endpoint, opt out explicitly:
 
 ```ruby
-mapping 'inventory' do
+chef360_nm_attribute_mapping 'inventory' do
   # ...
   ssl_verify false
 end
@@ -84,7 +85,7 @@ After (2.0.0):
 ```ruby
 creds = chef_vault_item('chef360', 'api_credentials')
 
-mapping 'inventory' do
+chef360_nm_attribute_mapping 'inventory' do
   nm_namespace 'inventory'
   chef_attrs chef_attrs_list
   api_url 'https://chef360.example.com'
@@ -94,7 +95,7 @@ mapping 'inventory' do
 end
 ```
 
-Action: pass all three properties in every `mapping` block. Move the values from attributes files into encrypted storage (see [mapping.md](mapping.md#sensitive-keys-from-an-encrypted-data-bag)). Remove the `default['api_url']`, `default['access_key']` and `default['secret_key']` lines.
+Action: pass all three properties in every `chef360_nm_attribute_mapping` block. Move the values from attributes files into encrypted storage (see [chef360_nm_attribute_mapping.md](chef360_nm_attribute_mapping.md#sensitive-keys-from-an-encrypted-data-bag)). Remove the `default['api_url']`, `default['access_key']` and `default['secret_key']` lines.
 
 ### 4. Values are strings
 
@@ -125,7 +126,7 @@ After (2.0.0):
 ```ruby
 creds = chef_vault_item('chef360', 'api_credentials')
 
-mapping 'inventory' do
+chef360_nm_attribute_mapping 'inventory' do
   chef_attrs [{ chef_attr_name: 'memory/swap/total', nm_attr_name: 'swap_total' }]
   # ...
 end
@@ -137,7 +138,7 @@ The `memory/swap/total` path format is unchanged. Action: none for the chef_attr
 
 1.x sent a PATCH or PUT on every converge. 2.0.0 reads the namespace with a GET and writes only when a value or name differs. A converge with no change reports no updated resource.
 
-Action: none. The semantics of PATCH and PUT are described in [mapping.md](mapping.md#idempotency-and-write-semantics).
+Action: none. The semantics of PATCH and PUT are described in [chef360_nm_attribute_mapping.md](chef360_nm_attribute_mapping.md#idempotency-and-write-semantics).
 
 ### 7. Removed node attributes and run state
 
@@ -160,6 +161,26 @@ Action: delete any recipe code that reads either value. If you need the node UUI
 
 Action: confirm your fleet is on a supported platform and Chef version before you upgrade.
 
+### 10. Resource renamed
+
+The `mapping` resource is now `chef360_nm_attribute_mapping`. There is no `mapping` alias. Action: rename every `mapping` block in your recipes and wrapper cookbooks; properties and actions keep their names.
+
+Before (1.x):
+
+```ruby
+mapping 'inventory' do
+  # ...
+end
+```
+
+After (2.0.0):
+
+```ruby
+chef360_nm_attribute_mapping 'inventory' do
+  # ...
+end
+```
+
 ## Additions
 
 - `:remove` action, which deletes a whole namespace.
@@ -171,7 +192,8 @@ Action: confirm your fleet is on a supported platform and Chef version before yo
 ## Upgrade checklist
 
 1. Set `chef_version` in your environment to Chef 17 or later.
-2. Add `api_url`, `access_key` and `secret_key` to every `mapping` block. Remove the `default[...]` lines that supplied them.
+   Rename every `mapping` resource block to `chef360_nm_attribute_mapping`.
+2. Add `api_url`, `access_key` and `secret_key` to every `chef360_nm_attribute_mapping` block. Remove the `default[...]` lines that supplied them.
 3. Decide on TLS. Install your CA, or add `ssl_verify false` for a self-signed endpoint.
 4. Delete any token-exchange code and any reads of `node['courier']['node_id']` or `run_state['mapping_json']`.
 5. If a consumer needs typed values, update it to parse strings.

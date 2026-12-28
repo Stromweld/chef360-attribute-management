@@ -9,7 +9,7 @@ creds_file = "#{cfg['dir']}/credentials.json"
 
 # Mixes Ohai ('platform_family'), node attribute paths, and non-string values
 # (integer, array) that the resource must send as strings.
-mapping 'chef360_put' do
+chef360_nm_attribute_mapping 'chef360_put' do
   chef_attrs [
     { chef_attr_name: 'platform_family', nm_attr_name: 'platform_family' },
     { chef_attr_name: "node['chef360_test']['environment']", nm_attr_name: 'environment' },

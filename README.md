@@ -1,6 +1,6 @@
 # chef360-attribute-management
 
-Pushes Chef Infra node attributes and Ohai data into a namespace on the [Chef 360](https://docs.chef.io/) Node Management API. One custom resource, `mapping`, does the work: it reads the values you list, compares them with what Chef 360 already holds for that namespace, and writes only when something differs.
+Pushes Chef Infra node attributes and Ohai data into a namespace on the [Chef 360](https://docs.chef.io/) Node Management API. One custom resource, `chef360_nm_attribute_mapping`, does the work: it reads the values you list, compares them with what Chef 360 already holds for that namespace, and writes only when something differs.
 
 Version 2.0.0 is a breaking release. Read [documentation/migration.md](documentation/migration.md) before upgrading from 1.x.
 
@@ -8,7 +8,7 @@ Version 2.0.0 is a breaking release. Read [documentation/migration.md](documenta
 
 - Chef Infra Client `>= 17.0` (`chef_version '>= 17.0'` in `metadata.rb`).
 - A Chef 360 Node Management API endpoint, plus an api-key / api-secret pair for it.
-- The node-management-agent on the node, which writes the node GUID file that `mapping` reads (default location below).
+- The node-management-agent on the node, which writes the node GUID file that `chef360_nm_attribute_mapping` reads (default location below).
 - Supported platforms, from `metadata.rb`:
   - AlmaLinux `>= 8.0`, Rocky Linux `>= 8.0`, Red Hat Enterprise Linux `>= 8.0`
   - Ubuntu `>= 22.04`
@@ -28,7 +28,7 @@ Lock and push the policy with your usual Policyfile workflow.
 
 ## Quickstart
 
-Put the Chef 360 credentials in encrypted storage (Chef Vault, an encrypted data bag, or a secrets manager). Do not put them in attributes files in source control. Create the access key and secret key as described in [Getting an API access key and secret key](documentation/mapping.md#getting-an-api-access-key-and-secret-key). Then use the resource in a recipe or a wrapper cookbook:
+Put the Chef 360 credentials in encrypted storage (Chef Vault, an encrypted data bag, or a secrets manager). Do not put them in attributes files in source control. Create the access key and secret key as described in [Getting an API access key and secret key](documentation/chef360_nm_attribute_mapping.md#getting-an-api-access-key-and-secret-key). Then use the resource in a recipe or a wrapper cookbook:
 
 ```ruby
 creds = chef_vault_item('chef360', 'api_credentials')
@@ -39,7 +39,7 @@ attrs_to_map = [
   { chef_attr_name: "node['policy_group']", nm_attr_name: 'policy_group' },
 ]
 
-mapping 'example-namespace' do
+chef360_nm_attribute_mapping 'example-namespace' do
   nm_namespace 'example-namespace'
   chef_attrs attrs_to_map
   api_url 'https://chef360.example.com'
@@ -49,13 +49,13 @@ mapping 'example-namespace' do
 end
 ```
 
-`nm_namespace` defaults to the resource name, so the `nm_namespace` line above is optional. Every property, action and default is listed in [documentation/mapping.md](documentation/mapping.md).
+`nm_namespace` defaults to the resource name, so the `nm_namespace` line above is optional. Every property, action and default is listed in [documentation/chef360_nm_attribute_mapping.md](documentation/chef360_nm_attribute_mapping.md).
 
 ## Documentation
 
 | Document | Contents |
 | --- | --- |
-| [documentation/mapping.md](documentation/mapping.md) | Resource reference: actions, properties, attribute name formats, value rules, idempotency, TLS, authentication, examples |
+| [documentation/chef360_nm_attribute_mapping.md](documentation/chef360_nm_attribute_mapping.md) | Resource reference: actions, properties, attribute name formats, value rules, idempotency, TLS, authentication, examples |
 | [documentation/migration.md](documentation/migration.md) | Upgrading from 1.x to 2.0.0: breaking changes with before and after examples |
 | [AGENTS.md](AGENTS.md) | Repository guide for coding agents and maintainers: layout, commands, rules |
 | [CHANGELOG.md](CHANGELOG.md) | Release history |

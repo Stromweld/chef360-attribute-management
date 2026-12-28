@@ -20,8 +20,8 @@ ACCESS = 'AKIA-super-access'
 SECRET = 'sup3r-secret-value'
 BASE = 'https://chef360.example.com/node/management/v1'
 
-describe 'mapping' do
-  step_into :mapping
+describe 'chef360_nm_attribute_mapping' do
+  step_into :chef360_nm_attribute_mapping
   platform 'ubuntu', '24.04'
 
   automatic_attributes['kernel'] = { 'release' => '6.8.0', 'cpu_count' => 4 }
@@ -50,7 +50,7 @@ describe 'mapping' do
   end
 
   def converge_with(&block)
-    ChefSpec::SoloRunner.new(platform: 'ubuntu', version: '24.04', step_into: ['mapping']) do |node|
+    ChefSpec::SoloRunner.new(platform: 'ubuntu', version: '24.04', step_into: ['chef360_nm_attribute_mapping']) do |node|
       node.automatic['kernel'] = { 'release' => '6.8.0', 'cpu_count' => 4 }
       node.automatic['cpu'] = { 'total' => 8, 'real' => 2 }
       node.default['myapp'] = { 'enabled' => true, 'conf' => { 'a' => 1 }, 'name' => 'web' }
@@ -59,7 +59,7 @@ describe 'mapping' do
 
   context 'with a node_id property and the default PATCH method' do
     recipe do
-      mapping 'custom' do
+      chef360_nm_attribute_mapping 'custom' do
         api_url API_URL
         access_key ACCESS
         secret_key SECRET
@@ -96,13 +96,13 @@ describe 'mapping' do
 
     it 'does not leak secrets into resource descriptions' do
       chef_run
-      expect(chef_run.find_resource(:mapping, 'custom').to_text).not_to include(SECRET)
+      expect(chef_run.find_resource(:chef360_nm_attribute_mapping, 'custom').to_text).not_to include(SECRET)
     end
   end
 
   context 'with ssl_verify false' do
     recipe do
-      mapping 'custom' do
+      chef360_nm_attribute_mapping 'custom' do
         api_url API_URL
         access_key ACCESS
         secret_key SECRET
@@ -120,7 +120,7 @@ describe 'mapping' do
 
   context 'with http_method :put' do
     recipe do
-      mapping 'custom' do
+      chef360_nm_attribute_mapping 'custom' do
         api_url API_URL
         access_key ACCESS
         secret_key SECRET
@@ -157,7 +157,7 @@ describe 'mapping' do
 
   context 'PATCH idempotency' do
     recipe do
-      mapping 'custom' do
+      chef360_nm_attribute_mapping 'custom' do
         api_url API_URL
         access_key ACCESS
         secret_key SECRET
@@ -205,7 +205,7 @@ describe 'mapping' do
 
   context 'value stringification' do
     recipe do
-      mapping 'custom' do
+      chef360_nm_attribute_mapping 'custom' do
         api_url API_URL
         access_key ACCESS
         secret_key SECRET
@@ -232,7 +232,7 @@ describe 'mapping' do
 
   context 'with :remove' do
     recipe do
-      mapping 'custom' do
+      chef360_nm_attribute_mapping 'custom' do
         api_url API_URL
         access_key ACCESS
         secret_key SECRET
@@ -264,7 +264,7 @@ describe 'mapping' do
 
   context 'namespace is URL-encoded' do
     recipe do
-      mapping 'my ns/x' do
+      chef360_nm_attribute_mapping 'my ns/x' do
         api_url API_URL
         access_key ACCESS
         secret_key SECRET
@@ -281,13 +281,13 @@ describe 'mapping' do
 
   describe 'why-run mode' do
     it 'does not write' do
-      runner = ChefSpec::SoloRunner.new(platform: 'ubuntu', version: '24.04', step_into: ['mapping']) do |node|
+      runner = ChefSpec::SoloRunner.new(platform: 'ubuntu', version: '24.04', step_into: ['chef360_nm_attribute_mapping']) do |node|
         node.automatic['kernel'] = { 'release' => '6.8.0' }
       end
       Chef::Config[:why_run] = true
       begin
         runner.converge_block do
-          mapping 'custom' do
+          chef360_nm_attribute_mapping 'custom' do
             api_url API_URL
             access_key ACCESS
             secret_key SECRET
@@ -307,7 +307,7 @@ describe 'mapping' do
       it "rejects protected namespace #{ns}" do
         expect do
           converge_with do
-            mapping ns do
+            chef360_nm_attribute_mapping ns do
               api_url API_URL
               access_key ACCESS
               secret_key SECRET
@@ -323,7 +323,7 @@ describe 'mapping' do
     it 'rejects duplicate attribute names (the API answers HTTP 500 for them)' do
       expect do
         converge_with do
-          mapping 'custom' do
+          chef360_nm_attribute_mapping 'custom' do
             api_url API_URL
             access_key ACCESS
             secret_key SECRET
@@ -341,7 +341,7 @@ describe 'mapping' do
     it 'rejects a malformed node_id' do
       expect do
         converge_with do
-          mapping 'custom' do
+          chef360_nm_attribute_mapping 'custom' do
             api_url API_URL
             access_key ACCESS
             secret_key SECRET
@@ -356,7 +356,7 @@ describe 'mapping' do
     it 'rejects malformed chef_attrs entries' do
       expect do
         converge_with do
-          mapping 'custom' do
+          chef360_nm_attribute_mapping 'custom' do
             api_url API_URL
             access_key ACCESS
             secret_key SECRET
@@ -370,7 +370,7 @@ describe 'mapping' do
     it 'raises when chef_attrs is empty for :map' do
       expect do
         converge_with do
-          mapping 'custom' do
+          chef360_nm_attribute_mapping 'custom' do
             api_url API_URL
             access_key ACCESS
             secret_key SECRET
@@ -383,7 +383,7 @@ describe 'mapping' do
     it 'raises when the chef attribute is nil/missing' do
       expect do
         converge_with do
-          mapping 'custom' do
+          chef360_nm_attribute_mapping 'custom' do
             api_url API_URL
             access_key ACCESS
             secret_key SECRET
@@ -398,7 +398,7 @@ describe 'mapping' do
     it 'raises for a malformed node[...] attribute name' do
       expect do
         converge_with do
-          mapping 'custom' do
+          chef360_nm_attribute_mapping 'custom' do
             api_url API_URL
             access_key ACCESS
             secret_key SECRET
@@ -421,7 +421,7 @@ describe 'mapping' do
     def run_with_guid_file
       converge_with_path = @guid_file
       converge_with do
-        mapping 'custom' do
+        chef360_nm_attribute_mapping 'custom' do
           api_url API_URL
           access_key ACCESS
           secret_key SECRET
@@ -455,7 +455,7 @@ describe 'mapping' do
 
   describe 'API errors' do
     recipe do
-      mapping 'custom' do
+      chef360_nm_attribute_mapping 'custom' do
         api_url API_URL
         access_key ACCESS
         secret_key SECRET
@@ -510,7 +510,7 @@ describe 'mapping' do
       Chef::Log.level = :debug
       begin
         converge_with do
-          mapping 'custom' do
+          chef360_nm_attribute_mapping 'custom' do
             api_url API_URL
             access_key ACCESS
             secret_key SECRET

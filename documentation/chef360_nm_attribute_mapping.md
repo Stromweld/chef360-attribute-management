@@ -1,4 +1,4 @@
-# mapping
+# chef360_nm_attribute_mapping
 
 Custom resource that reads Chef Infra node attributes and Ohai data and writes them to a namespace on the Chef 360 Node Management API.
 
@@ -128,7 +128,7 @@ creds = chef_vault_item('chef360', 'api_credentials')
 ### Map Ohai and node attributes with PATCH
 
 ```ruby
-mapping 'inventory' do
+chef360_nm_attribute_mapping 'inventory' do
   nm_namespace 'inventory'
   chef_attrs [
     { chef_attr_name: 'platform', nm_attr_name: 'platform_name' },
@@ -146,7 +146,7 @@ end
 ### Replace the whole namespace with PUT
 
 ```ruby
-mapping 'inventory' do
+chef360_nm_attribute_mapping 'inventory' do
   nm_namespace 'inventory'
   chef_attrs [
     { chef_attr_name: "node['chef360']['environment']", nm_attr_name: 'environment' },
@@ -163,7 +163,7 @@ end
 ### Remove a namespace
 
 ```ruby
-mapping 'inventory' do
+chef360_nm_attribute_mapping 'inventory' do
   nm_namespace 'inventory'
   api_url 'https://chef360.example.com'
   access_key creds['access_key']
@@ -175,7 +175,7 @@ end
 ### Self-signed endpoint (TLS verification off)
 
 ```ruby
-mapping 'inventory' do
+chef360_nm_attribute_mapping 'inventory' do
   nm_namespace 'inventory'
   chef_attrs [{ chef_attr_name: 'platform', nm_attr_name: 'platform_name' }]
   api_url 'https://chef360.internal.example.com:8443'
@@ -193,7 +193,7 @@ Store the keys in an encrypted data bag item (placeholder names below). Keep the
 ```ruby
 chef360_creds = Chef::EncryptedDataBagItem.load('chef360', 'production')
 
-mapping 'inventory' do
+chef360_nm_attribute_mapping 'inventory' do
   nm_namespace 'inventory'
   chef_attrs [{ chef_attr_name: 'platform', nm_attr_name: 'platform_name' }]
   api_url chef360_creds['api_url']
@@ -208,7 +208,7 @@ Chef Vault or a secrets manager works the same way: read the values in the recip
 ### Explicit node UUID
 
 ```ruby
-mapping 'inventory' do
+chef360_nm_attribute_mapping 'inventory' do
   nm_namespace 'inventory'
   node_id '00000000-0000-4000-8000-000000000000'
   chef_attrs [{ chef_attr_name: 'platform', nm_attr_name: 'platform_name' }]

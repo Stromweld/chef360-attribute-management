@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 # Starts the mock Chef 360 API on 127.0.0.1 and writes the node GUID file the
-# mapping resource reads. Every resource here is idempotent so a second converge
+# chef360_nm_attribute_mapping resource reads. Every resource here is idempotent so a second converge
 # reports 0 updated resources.
 
 require 'socket'

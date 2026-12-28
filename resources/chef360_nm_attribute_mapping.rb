@@ -3,7 +3,7 @@
 # Pushes Chef Infra node / Ohai attributes into a Chef 360 Node Management
 # namespace. Authenticates with the api-key / api-secret headers.
 
-provides :mapping
+provides :chef360_nm_attribute_mapping
 unified_mode true
 
 property :nm_namespace, String, name_property: true,

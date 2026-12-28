@@ -8,6 +8,7 @@ Breaking release. See [documentation/migration.md](documentation/migration.md) f
 
 ### Breaking changes
 
+- The `mapping` resource is renamed `chef360_nm_attribute_mapping`. There is no `mapping` alias.
 - Authentication: the OAuth-style token exchange (`api-token/login` and `api-token/jwt`) is removed. Every request sends the `api-key` and `api-secret` headers.
 - TLS: `ssl_verify` defaults to `true`. 1.x used `VERIFY_NONE`.
 - `api_url`, `access_key` and `secret_key` are required. They no longer default to `node['api_url']`, `node['access_key']` and `node['secret_key']`.
@@ -26,7 +27,7 @@ Breaking release. See [documentation/migration.md](documentation/migration.md) f
 - `node_id` property (optional UUID override).
 - `node_guid_path` property (default is the node-management-agent path for each platform).
 - `# frozen_string_literal: true` on the resource and test cookbooks.
-- Documentation: `documentation/mapping.md` (resource reference) and `documentation/migration.md`. README and `AGENTS.md` rewritten.
+- Documentation: `documentation/chef360_nm_attribute_mapping.md` (resource reference) and `documentation/migration.md`. README and `AGENTS.md` rewritten.
 - Test suite: ChefSpec, Test Kitchen (Vagrant, Dokken, exec on Windows), InSpec profiles for `default`, `put` and `remove`, and a mock Chef 360 API.
 - CI: GitHub Actions workflows for Cookstyle, RSpec, and Kitchen on Dokken and Windows runners.
 

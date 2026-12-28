@@ -4,13 +4,13 @@ Guide for coding agents and maintainers working in this repository. It covers th
 
 ## Purpose
 
-`chef360-attribute-management` is a Chef Infra cookbook. It provides one custom resource, `mapping`, which pushes node and Ohai attributes into a Chef 360 Node Management namespace. Version 2.0.0 is the current major release.
+`chef360-attribute-management` is a Chef Infra cookbook. It provides one custom resource, `chef360_nm_attribute_mapping`, which pushes node and Ohai attributes into a Chef 360 Node Management namespace. Version 2.0.0 is the current major release.
 
 ## Layout
 
 | Path | Contents |
 | --- | --- |
-| `resources/mapping.rb` | The only resource: properties, `action_class` helpers, `:map` and `:remove` actions. |
+| `resources/chef360_nm_attribute_mapping.rb` | The only resource: properties, `action_class` helpers, `:map` and `:remove` actions. |
 | `metadata.rb` | Cookbook name, version, `chef_version '>= 17.0'`, supported platforms. |
 | `Policyfile.rb` | Policy for Test Kitchen. Defines the named run lists `map`, `put` and `remove`. |
 | `Policyfile.lock.json` | Generated lock file. Do not hand-edit. |
@@ -21,7 +21,7 @@ Guide for coding agents and maintainers working in this repository. It covers th
 | `test/cookbooks/chef360_example/` | Example wrapper cookbook that shows the resource in a recipe. |
 | `test/integration/{default,put,remove}/` | InSpec controls, one profile per Kitchen suite. |
 | `spec/` | ChefSpec unit tests. Put new specs here. |
-| `documentation/` | `mapping.md` (resource reference) and `migration.md` (1.x to 2.0.0). |
+| `documentation/` | `chef360_nm_attribute_mapping.md` (resource reference) and `migration.md` (1.x to 2.0.0). |
 | `.github/workflows/` | `ci.yml` (entry point), `lint.yml`, `unit.yml`, `integration.yml`. |
 | `chefignore` | Files excluded when the cookbook is uploaded to a Chef server. |
 
@@ -92,4 +92,4 @@ Known gaps are recorded in `kitchen.yml`'s header: no SLES Vagrant box exists, a
 1. `cookstyle` passes.
 2. `chef exec rspec` passes.
 3. The Kitchen suites you touched pass against `kitchen.dokken.yml` at minimum.
-4. `documentation/mapping.md` matches `resources/mapping.rb`. Re-read the properties, actions and defaults after any resource change.
+4. `documentation/chef360_nm_attribute_mapping.md` matches `resources/chef360_nm_attribute_mapping.rb`. Re-read the properties, actions and defaults after any resource change.
